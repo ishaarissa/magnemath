@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MagnetMath — Visual Mode</title>
+<style>
+:root{
+  --yellow:#ffdf4d;
+  --pink:#ff9fb9;
+  --teal:#8ec0c7;
+  --red:#d62b2b;
+  --frame:#c7c7c7;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:white;
+  font-family:Arial, Helvetica, sans-serif;
+  padding:18px;
+  -webkit-font-smoothing:antialiased;
+}
+.container{
+  max-width:1150px;
+  margin:0 auto;
+  border:10px solid var(--frame);
+  padding:14px;
+  border-radius:8px;
+  display:flex;
+  gap:18px;
+}
+.left{
+  width:28%;
+  min-width:230px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+.header{
+  background:var(--yellow);
+  padding:12px;
+  border-radius:6px;
+  text-align:center;
+  font-weight:900;
+  box-shadow:0 4px 10px rgba(0,0,0,0.12);
+}
+.header small{display:block;font-weight:700;margin-top:6px;font-size:13px}
+
+/* labels & question */
+.label{
+  display:inline-block;
+  background:var(--yellow);
+  padding:6px 10px;
+  border-radius:6px;
+  font-weight:900;
+  border:3px solid #000;
+}
+.qbox{
+  background:#000;
+  border-radius:6px;
+  height:60px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin-top:8px;
+}
+.qbox input{
+  background:transparent;border:0;color:#fff;font-size:22px;font-weight:900;text-align:center;width:92%;outline:none;
+}
+
+/* borrow tokens / new number tiles */
+.borrowArea{display:flex;flex-wrap:wrap;gap:10px;padding-top:6px}
+.borrow{
+  width:56px;height:56px;border-radius:50%;
+  background:linear-gradient(#ffcfc9,#ffb3d1);
+  border:6px solid #c88aa1;
+  display:flex;align-items:center;justify-content:center;
+  font-weight:900;cursor:grab;user-select:none;
+}
+.newLabel{
+  background:var(--pink);padding:6px 10px;border-radius:6px;border:3px solid #000;font-weight:900;
+}
+.tilePool{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px}
+.tile{
+  width:48px;height:48px;border-radius:6px;background:var(--pink);
+  border:3px solid #333;display:flex;align-items:center;justify-content:center;
+  font-weight:900;cursor:grab;user-select:none;
+}
+
+/* right side */
+.right{flex:1;display:flex;flex-direction:column;gap:14px}
+.arrow{width:300px;height:44px;margin:0 auto;background:var(--red);
+  clip-path:polygon(15% 0,100% 0,100% 100%,15% 100%,0% 50%);border-radius:4px;}
+.columns{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.col{border-left:12px solid var(--red);padding:10px;border-radius:6px;min-height:180px;display:flex;flex-direction:column;gap:8px}
+.colHeader{padding:6px;border-radius:6px;font-weight:900;text-align:left}
+.hund{background:var(--teal)} .ten{background:var(--yellow)} .one{background:var(--pink)}
+
+.topRow{display:flex;align-items:center;gap:8px;min-height:64px}
+.topDigit{font-size:40px;font-weight:900;min-width:40px;text-align:center}
+.borrowSlot{display:flex;gap:6px;flex-wrap:wrap}
+.bottomDigit{font-size:40px;font-weight:900}
+
+/* placed tile style (pink) */
+.placedTile{
+  width:48px;height:48px;border-radius:6px;background:var(--pink);border:3px solid #333;
+  display:flex;align-items:center;justify-content:center;font-weight:900;cursor:pointer;
+  position:relative;
+}
+
+/* final answer */
+.finalRow{display:flex;align-items:center;gap:12px;margin-top:6px}
+.finalBox{border:8px solid var(--red);padding:8px;border-radius:6px;min-height:62px;display:flex;align-items:center;gap:8px}
+.finalBox input{width:260px;font-size:20px;border:0;outline:none;font-weight:900;padding:6px}
+.btn{background:#ffb300;color:#fff;padding:10px 14px;border-radius:8px;border:0;font-weight:900;cursor:pointer}
+.resetBtn{background:#ddd;color:#111}
+.status{font-weight:900;min-width:200px}
+
+/* highlight */
+.dropHighlight{outline:4px dashed rgba(214,43,43,0.12)}
+
+@media(max-width:860px){
+  .container{flex-direction:column}
+  .columns{grid-template-columns:1fr}
+  .finalBox input{width:100%}
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- LEFT -->
+  <div class="left">
+    <div class="header">
+      MAGNETMATH PPKI
+      <small>Subtract with Ease, Borrow with Brilliance</small>
+    </div>
+
+    <div>
+      <div class="label">QUESTION</div>
+      <div class="qbox">
+        <input id="questionInput" placeholder="e.g. 456-129" oninput="loadQuestion()">
+      </div>
+    </div>
+
+    <div>
+      <div class="label">BORROW</div>
+      <div class="borrowArea" id="borrowPool">
+        <div class="borrow" draggable="true">+10</div>
+        <div class="borrow" draggable="true">+10</div>
+        <div class="borrow" draggable="true">+10</div>
+        <div class="borrow" draggable="true">+10</div>
+        <div class="borrow" draggable="true">+10</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="newLabel">NEW NUMBER</div>
+      <div class="tilePool" id="tilePool"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right">
+    <div class="arrow" aria-hidden="true"></div>
+
+    <div class="columns">
+      <div class="col" id="hundCol">
+        <div class="colHeader hund">Hundreds</div>
+        <div class="topRow">
+          <div class="topDigit" id="hundTop"></div>
+          <div class="borrowSlot" id="hundBorrow"></div>
+        </div>
+        <div class="bottomDigit" id="hundBottom"></div>
+      </div>
+
+      <div class="col" id="tenCol">
+        <div class="colHeader ten">Tens</div>
+        <div class="topRow">
+          <div class="topDigit" id="tenTop"></div>
+          <div class="borrowSlot" id="tenBorrow"></div>
+        </div>
+        <div class="bottomDigit" id="tenBottom"></div>
+      </div>
+
+      <div class="col" id="oneCol">
+        <div class="colHeader one">Ones</div>
+        <div class="topRow">
+          <div class="topDigit" id="oneTop"></div>
+          <div class="borrowSlot" id="oneBorrow"></div>
+        </div>
+        <div class="bottomDigit" id="oneBottom"></div>
+      </div>
+    </div>
+
+    <div class="finalRow">
+      <div class="finalBox" id="finalBox">
+        <input id="finalAnswer" placeholder="Type your answer...">
+        <button class="btn" onclick="checkAnswer()">CHECK</button>
+        <div class="status" id="statusBox"></div>
+      </div>
+      <button class="btn resetBtn" onclick="resetBoard()" title="Reset board">RESET</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* -------------------------
+   Build tiles 0–9
+   ------------------------- */
+const tilePool = document.getElementById('tilePool');
+for(let i=0;i<=9;i++){
+  const t = document.createElement('div');
+  t.className='tile';
+  t.draggable = true;
+  t.dataset.val = String(i);
+  t.textContent = String(i);
+  tilePool.appendChild(t);
+}
+
+/* -------------------------
+   State: original digits
+   ------------------------- */
+let originalTop = {h:'', t:'', o:''};
+let originalBottom = {h:'', t:'', o:''};
+
+/* element refs */
+const hundTop = document.getElementById('hundTop');
+const tenTop = document.getElementById('tenTop');
+const oneTop = document.getElementById('oneTop');
+const hundBottom = document.getElementById('hundBottom');
+const tenBottom = document.getElementById('tenBottom');
+const oneBottom = document.getElementById('oneBottom');
+
+function loadQuestion(){
+  const q = document.getElementById('questionInput').value.trim();
+  const parts = q.split('-');
+  if(parts.length !== 2) return;
+  const A = parts[0].padStart(3,'0'), B = parts[1].padStart(3,'0');
+
+  originalTop.h = A[0]; originalTop.t = A[1]; originalTop.o = A[2];
+  originalBottom.h = B[0]; originalBottom.t = B[1]; originalBottom.o = B[2];
+
+  // if no placedTile exists, show original top digits
+  if(!document.querySelector('#hundCol .placedTile')) hundTop.textContent = originalTop.h;
+  if(!document.querySelector('#tenCol .placedTile')) tenTop.textContent = originalTop.t;
+  if(!document.querySelector('#oneCol .placedTile')) oneTop.textContent = originalTop.o;
+
+  // always show bottom digits (with minus sign on hundreds)
+  hundBottom.textContent = '− ' + originalBottom.h;
+  tenBottom.textContent = originalBottom.t;
+  oneBottom.textContent = originalBottom.o;
+}
+
+/* -------------------------
+   Drag & Drop handling
+   ------------------------- */
+let dragged = null;
+
+document.addEventListener('dragstart', (e)=>{
+  const el = e.target;
+  if(el.classList.contains('tile') || el.classList.contains('borrow')){
+    dragged = el;
+    try{ e.dataTransfer.setData('text/plain','drag'); }catch(err){}
+  }
+});
+
+document.addEventListener('dragover', (e)=>{
+  e.preventDefault();
+  const tgt = e.target;
+  if(tgt.classList && (tgt.classList.contains('col') || tgt.classList.contains('topDigit') || tgt.classList.contains('borrowSlot') || tgt.id==='finalBox')){
+    tgt.classList.add('dropHighlight');
+  }
+});
+
+document.addEventListener('dragleave', (e)=>{
+  if(e.target && e.target.classList) e.target.classList.remove('dropHighlight');
+});
+
+document.addEventListener('drop', (e)=>{
+  e.preventDefault();
+  const tgt = e.target;
+  if(tgt && tgt.classList) tgt.classList.remove('dropHighlight');
+  if(!dragged) return;
+
+  // handle borrow tokens
+  if(dragged.classList.contains('borrow')){
+    const col = tgt.closest('.col');
+    if(col){
+      const slot = col.querySelector('.borrowSlot');
+      const clone = dragged.cloneNode(true);
+      clone.style.cursor = 'pointer';
+      clone.onclick = ()=> clone.remove();
+      slot.appendChild(clone);
+    } else {
+      // allow dropping into finalBox
+      const fb = document.getElementById('finalBox');
+      if(tgt === fb || tgt.closest('#finalBox')){
+        const clone = dragged.cloneNode(true);
+        clone.style.cursor='pointer';
+        clone.onclick = ()=> clone.remove();
+        fb.appendChild(clone);
+      }
+    }
+    return;
+  }
+
+  // handle new-number tiles (visual replacement w/ cross-out)
+  if(dragged.classList.contains('tile')){
+    const col = tgt.closest('.col');
+    // if dropped to finalBox area, append into finalBox as clone
+    const fb = document.getElementById('finalBox');
+    if(tgt === fb || tgt.closest('#finalBox')){
+      const c = dragged.cloneNode(true);
+      c.style.cursor='pointer';
+      c.onclick = ()=> c.remove();
+      fb.appendChild(c);
+      return;
+    }
+    if(!col) return;
+    const topEl = col.querySelector('.topDigit');
+
+    // save original if not saved
+    if(!topEl.dataset.orig) topEl.dataset.orig = topEl.textContent || '';
+
+    // make crossed-out original visible
+    const old = topEl.dataset.orig || topEl.textContent || '';
+    topEl.innerHTML = `<span style="position:relative;display:inline-block;">${old}
+      <span style="position:absolute;top:50%;left:0;right:0;height:4px;background:red;transform:rotate(-12deg);"></span>
+    </span>`;
+
+    // remove existing placed tile if present
+    const prev = col.querySelector('.placedTile');
+    if(prev) prev.remove();
+
+    // create placed pink tile
+    const placed = document.createElement('div');
+    placed.className = 'placedTile';
+    placed.textContent = dragged.dataset.val ?? dragged.textContent;
+    placed.onclick = ()=>{
+      placed.remove();
+      // restore original (un-crossed)
+      topEl.textContent = topEl.dataset.orig || '';
+    };
+    // insert placed tile before borrow slot
+    const slot = col.querySelector('.borrowSlot');
+    col.querySelector('.topRow').insertBefore(placed, slot);
+    return;
+  }
+});
+
+/* -------------------------
+   Check answer uses ORIGINAL equation
+   ------------------------- */
+function checkAnswer(){
+  const q = document.getElementById('questionInput').value.trim();
+  const parts = q.split('-');
+  if(parts.length !== 2) return;
+  const correct = Number(parts[0]) - Number(parts[1]);
+  const val = Number(document.getElementById('finalAnswer').value);
+  const status = document.getElementById('statusBox');
+  const fb = document.getElementById('finalBox');
+
+  if(Number.isNaN(val)){
+    status.style.color = 'red';
+    status.textContent = 'Enter a numeric answer';
+    return;
+  }
+  if(val === correct){
+    status.style.color = 'green';
+    status.textContent = `✓ Correct (${correct})`;
+    fb.style.borderColor = 'green';
+  } else {
+    status.style.color = 'red';
+    status.textContent = `✗ Wrong — Correct: ${correct}`;
+    fb.style.borderColor = 'red';
+  }
+}
+
+/* -------------------------
+   Reset board
+   ------------------------- */
+function resetBoard(){
+  document.querySelectorAll('.placedTile').forEach(el=>el.remove());
+  document.querySelectorAll('.borrowSlot').forEach(s=>s.innerHTML='');
+  // restore top texts from originalTop if set
+  if(originalTop.h) hundTop.textContent = originalTop.h;
+  if(originalTop.t) tenTop.textContent = originalTop.t;
+  if(originalTop.o) oneTop.textContent = originalTop.o;
+  document.getElementById('finalAnswer').value = '';
+  document.getElementById('statusBox').textContent = '';
+  document.getElementById('finalBox').style.borderColor = 'var(--red)';
+}
+
+/* -------------------------
+   Initialize with example
+   ------------------------- */
+document.getElementById('questionInput').value = '456-129';
+loadQuestion();
+
+// remember originalTop values for reset
+originalTop.h = hundTop.textContent;
+originalTop.t = tenTop.textContent;
+originalTop.o = oneTop.textContent;
+</script>
+</body>
+</html>
